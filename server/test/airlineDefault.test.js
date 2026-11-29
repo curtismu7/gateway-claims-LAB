@@ -68,6 +68,19 @@ test('the retail, health and finance packs still render their own brand, and an 
   });
 });
 
+test('the page intro (shown above every tab) names the customer: AirGuard Airlines by default, each other pack its own brand', async () => {
+  await withServer(async (url) => {
+    const intro = (await call(url, 'GET', '/api/scenarios')).json.intro;
+    assert.match(intro, /^The AirGuard Airlines agent calls the gateway with a PingFederate-style token/);
+    assert.doesNotMatch(intro, /\{\{/, 'no token is left unfilled');
+    for (const [v, brand] of [['retail', 'Northwind Retail'], ['health', 'Contoso Health'], ['finance', 'Fabrikam Bank']]) {
+      const i = (await call(url, 'GET', `/api/scenarios?vertical=${v}`)).json.intro;
+      assert.match(i, new RegExp(`^The ${brand} agent calls the gateway`), v);
+      assert.doesNotMatch(i, /AirGuard/, v);
+    }
+  });
+});
+
 test('customer.config.example.json names the airline default', () => {
   const ex = JSON.parse(fs.readFileSync(new URL('../../customer.config.example.json', import.meta.url), 'utf8'));
   assert.deepEqual(ex.cast, { brand: DEFAULT_CAST.castBrand, agentId: DEFAULT_CAST.castAgentId, clientId: DEFAULT_CAST.castClientId, host: DEFAULT_CAST.castHost });
