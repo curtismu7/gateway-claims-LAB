@@ -41,9 +41,9 @@ export const TABS = [
 ];
 // The two H2 2026 release tabs carry their own banner (a claim label, not the simulation notice), in presenter mode too.
 export const RELEASE_TABS = ["obo", "console"];
-// The Real-or-mock modal (shared/mode-modal) replaced the simulation banner. This lab is Mock only (there is no Live engine; Live is refused and the page stays in
+// The Real-or-mock modal (shared/mode-modal) replaced the old simulation text. This lab is Mock only (there is no Live engine; Live is refused and the page stays in
 // mock), so the mode is fixed and the line is always this one, also before /api/scenarios answers and if it fails. The release tabs keep their own claim banners.
-export const MODE_LINE = "Everything here is simulated: a mock PingFederate-style token and a mock Privilege rule. Nothing here calls a real gateway, identity provider or tenant.";
+export const MODE_LINE = "Everything here is simulated: a mock PingFederate-style token and a mock Privilege rule. Nothing here calls a real gateway, identity provider or tenant. This lab has no Real mode: Live is refused.";
 const MODE_LINES = { mock: MODE_LINE };
 
 const hashParts = () => {

@@ -219,6 +219,8 @@ function mockFetch() {
 beforeEach(() => { setJsonView("form"); override = {}; gw = GW0(); audit = []; consoleFail = false; mockFetch(); window.location.hash = ""; });
 
 const ready = async () => { render(<App />); await screen.findByText("Allowed: act.sub matches"); await screen.findByTestId("verdict"); };
+// The open mode modal swallows every key (presenter P, Esc), so a test that presses keys starts with its "Got it" already spent.
+const readyClosed = async () => { sessionStorage.setItem("gclab-mode-seen-mock", "1"); await ready(); };
 
 describe("shell", () => {
   it("shows the Shelf button in the header, linking to the shelf URL from /api/shelf", async () => {
@@ -342,7 +344,7 @@ describe("v1.261029 + v1.261030 tab (readings and the not-yet-measured list)", (
     expect(screen.getByTestId("latest-facts")).toHaveTextContent("Behaviour is not known.");
   });
   it("presenter mode keeps the tab's own banner and shows the matching talk-track entry", async () => {
-    await ready();
+    await readyClosed();
     await userEvent.click(screen.getByRole("link", { name: "v1.261029 + v1.261030" }));
     await screen.findByTestId("latest-tab");
     await userEvent.keyboard("p");
@@ -389,7 +391,7 @@ describe("diagram tab", () => {
 
 describe("talk track and presenter mode", () => {
   it("lists the talk track; presenter mode shows the say-text; Esc leaves", async () => {
-    await ready();
+    await readyClosed();
     await userEvent.click(screen.getByRole("link", { name: "Talk track" }));
     expect(screen.getByTestId("talk-track")).toHaveTextContent("Everything is simulated.");
     await userEvent.click(screen.getByRole("link", { name: "Nested-claim gate" }));
@@ -400,7 +402,7 @@ describe("talk track and presenter mode", () => {
     expect(document.querySelector(".app--presenter")).toBeNull();
   });
   it("P ignores modifier keys (Cmd/Ctrl/Alt+P is the browser's) and keystrokes in a text box", async () => {
-    await ready();
+    await readyClosed();
     await userEvent.keyboard("{Control>}p{/Control}{Meta>}p{/Meta}{Alt>}p{/Alt}");
     expect(document.querySelector(".app--presenter")).toBeNull();
     await userEvent.click(screen.getByLabelText(/Token claims/));
@@ -424,7 +426,7 @@ describe("diagram edge labels", () => {
 
 describe("Real-or-mock modal (replaced the simulation banner)", () => {
   it("there is no simulation banner on any tab or in presenter mode; the claim banners of the release tabs are not it and stay", async () => {
-    await ready();
+    await readyClosed();
     for (const name of ["Nested-claim gate", "Users and groups from claims", "v1.261029 + v1.261030", "AgentCore posture", "Diagram", "Talk track"]) {
       await userEvent.click(screen.getByRole("link", { name }));
       expect(screen.queryByTestId("banner")).toBeNull();
@@ -454,6 +456,7 @@ describe("Real-or-mock modal (replaced the simulation banner)", () => {
     expect(MODE_LINE).toMatch(/simulated/);
     expect(MODE_LINE).toMatch(/mock PingFederate-style token and a mock Privilege rule/);
     expect(MODE_LINE).toMatch(/Nothing here calls a real gateway, identity provider or tenant/);
+    expect(MODE_LINE).toMatch(/no Real mode: Live is refused/);
   });
   it("Got it closes it, a same-session reload does not show it again, and choosing the Mock option does not bring it back", async () => {
     const first = render(<App />);
@@ -618,7 +621,7 @@ describe("release tabs: banner, mode and presenter", () => {
     }
   });
   it("the release banner stays in presenter mode, with the matching talk track and the why-it-matters line", async () => {
-    await ready();
+    await readyClosed();
     await openTab("On-behalf-of"); await screen.findByTestId("obo-tab");
     await userEvent.keyboard("p");
     expect(await screen.findByTestId("presenter-say")).toHaveTextContent("Swap the token.");
@@ -861,7 +864,7 @@ describe("users and groups from claims tab", () => {
   const openCu = async () => { await ready(); await openTab("Users and groups from claims"); await screen.findByTestId("cu-verdict"); };
   it("is in the strip, says plainly it is a simulation (also while loading and in presenter mode), and keeps the header, mode and Mock | Live toggle", async () => {
     override.cu = () => new Promise(() => {});
-    await ready(); await openTab("Users and groups from claims");
+    await readyClosed(); await openTab("Users and groups from claims");
     expect(screen.getByTestId("cu-banner")).toHaveTextContent(/^SIMULATION, mock only/);
     expect(screen.getByTestId("cu-banner")).toHaveTextContent("UNVERIFIED");
     expect(screen.getByTestId("cu-banner")).toBeVisible();
@@ -871,7 +874,7 @@ describe("users and groups from claims tab", () => {
     await openTab("Nested-claim gate"); await openTab("Users and groups from claims");
     await screen.findByTestId("cu-verdict");
     expect(screen.getByTestId("cu-no-live")).toHaveTextContent("no Live engine");
-    expect(screen.getByTestId("mode-modal")).toHaveAttribute("data-mode", "mock");
+    expect(screen.queryByTestId("mode-modal")).toBeNull(); // its "Got it" is already spent (readyClosed); the modal's own tests are in "Real-or-mock modal"
     expect(screen.getByTestId("mode")).toHaveTextContent(/^mock$/); // the Mock badge in the shell-bar brand
     expect(document.querySelector("header.shell-bar .shell-brand [data-testid=mode]")).toHaveClass("shell-badge");
     expect(screen.getByTestId("mode-select")).toHaveValue("mock");
