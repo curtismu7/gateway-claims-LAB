@@ -1,22 +1,28 @@
-/* App layout only. Colours, fonts, controls and the dark theme come from styles/standalone-ui.css (loaded first). Tokens only here:
-   no colour literals, no dark-mode media queries, no forced priority, breakpoints 600px and 900px only. */
-/* No side padding or width cap here: the body already has the 16px gutter, so the shell bar (-16px) runs edge to edge and .page centres the content. */
+/* App layout only. Canonical shell controls and palette come from styles/standalone-ui.css
+   and top-menu/top-menu.css; shared tokens only, no second text-size implementation. */
 .app { padding: 0 0 32px; }
-/* Shell bar (STANDALONE-UI-PATTERNS.md section 1): Core Dark in both themes, Ping Red gradient rule, full-bleed (the -16px
-   cancels the body gutter); wraps at 600px. position: relative anchors the TopMenu sign-in slot. */
-.shell-bar { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin: 0 -16px; padding: 10px 20px;
+.shell-bar { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; margin: 0 -16px; padding: .5rem 1.25rem;
   background: var(--box-dark); color: var(--on-box); border-bottom: 3px solid transparent; border-image: var(--accent-gradient) 1; }
-.shell-bar h1 { margin: 0; color: var(--on-box); font-size: 1.2rem; }
-.shell-brand  { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 10px; font-weight: 700; letter-spacing: 0.02em; }
-.shell-logo { display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 4px; border-radius: 4px; background: var(--accent-gradient); color: var(--on-accent); font: 800 0.75rem var(--font-mono); }
-.shell-badge { padding: 2px 8px; border-radius: 999px; border: 1px solid transparent; background: var(--accent-gradient); color: var(--on-accent); font: 700 0.75rem var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; }
-/* Ten sections: the pills wrap onto another row inside the bar when they do not fit on one; none is ever hidden. */
-.shell-nav { display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 auto; min-width: 0; }
-.shell-nav a { padding: 5px 12px; border-radius: 999px; border: 1px solid transparent; color: var(--on-box); text-decoration: none; font-size: 0.85rem; font-weight: 500; white-space: nowrap; }
-.shell-nav a:hover { border-color: var(--on-box); }
-.shell-nav a[aria-current="page"] { background: var(--accent-gradient); color: var(--on-accent); font-weight: 600; }
-.shell-bar .shell-right { margin-left: auto; } /* TopMenu renders .top-menu.shell-right; its own layout stays */
-@media (max-width: 600px) { .shell-bar { gap: 10px; padding: 10px 16px; } .shell-nav { order: 3; flex-basis: 100%; } }
+.shell-brand > .shell-brand__text { display: inline-flex; }
+.shell-logo { display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 4px; border-radius: var(--r-sm); background: var(--accent-gradient); color: var(--on-accent); font: 800 var(--fs-xs) var(--font-mono); }
+.shell-bar .shell-right { margin-left: auto; }
+.shell-bar .sheet > .shell-bar__nav > a { color: var(--text); }
+/* Destinations and tools always use the accessible sheet: ten long destinations
+   plus ten tools cannot stay inline with Large text. Mode and Menu remain visible.
+   This app does not mix a container-based compact row with viewport-based desktop. */
+.shell-bar .top-menu > .top-menu__row > .shell-bar__nav,
+.shell-bar .top-menu > .top-menu__row > .hide-sm,
+.shell-bar .top-menu > .top-menu__row > .app-vertical-sheet,
+.shell-bar .top-menu > .top-menu__row > .app-postman-sheet,
+.shell-bar .top-menu > .top-menu__row > .verify { display: none; }
+.shell-bar .top-menu > .sheet > .verify { display: flex; min-height: 44px; align-items: center; }
+.shell-bar .shell-brand { flex: 1 1 0; min-width: 0; }
+.shell-bar h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shell-bar .tbtn.shell__menu { display: inline-flex; }
+.shell-bar .top-menu > .sheet > .app-postman-sheet,
+.shell-bar .top-menu > .sheet > .app-vertical-sheet { display: inline-flex; justify-content: flex-start; min-height: 44px; }
+.shell-bar .top-menu > .sheet > .app-vertical-sheet { color: var(--text); }
+@media (max-width: 599px) { .shell-bar .sheet > .shell-bar__nav { display: grid; width: 100%; } }
 /* Page frame (section 3): one centred 1100px column. */
 .page { max-width: 1600px; margin: 0 auto; padding: 4px 24px 32px; }
 .page-head { margin: 12px 0; }

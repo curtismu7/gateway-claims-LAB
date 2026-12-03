@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import fs from "node:fs";
 import path from "node:path";
 import App from "./App";
@@ -27,8 +28,10 @@ describe("verification mark in the header", () => {
     withShelf({ shelfUrl: "http://shelf.example", demos: [{ id: "other-lab", verification: mark("in-progress", "In progress") }, { id: ID, verification: mark("verified", "Verified", { note: "Every tab run on the mock" }) }] });
     render(<App />);
     const bar = within(await screen.findByTestId("top-menu"));
+    await bar.findByRole("link", { name: "Shelf" });
+    await userEvent.click(bar.getByTestId("menu-button"));
     expect(await bar.findByText("Verified")).toBeInTheDocument();
-    expect(bar.getByRole("link", { name: "Shelf" })).toBeInTheDocument();
+    expect(within(screen.getByTestId("menu-sheet")).getByRole("link", { name: "Shelf" })).toBeInTheDocument();
     expect(bar.queryByText("In progress")).toBeNull();
     expect(document.querySelectorAll(".verify")).toHaveLength(1);
     expect(bar.getByText("Verified").closest(".verify")).toHaveAttribute("title", expect.stringContaining("Every tab run on the mock"));
@@ -38,8 +41,10 @@ describe("verification mark in the header", () => {
       withShelf(payload);
       const { unmount } = render(<App />);
       const bar = within(await screen.findByTestId("top-menu"));
-      expect(await bar.findByRole("link", { name: "Shelf" })).toBeInTheDocument(); // the shelf answered, and still no badge
-      expect(document.querySelector(".verify")).toBeNull();
+      await bar.findByRole("link", { name: "Shelf" });
+      await userEvent.click(bar.getByTestId("menu-button"));
+      await waitFor(() => expect(screen.queryByTestId("menu-sheet")).not.toBeNull());
+      expect(document.querySelector(".verify")).toBeNull(); // the shelf answered, and still no badge
       unmount();
     }
   });

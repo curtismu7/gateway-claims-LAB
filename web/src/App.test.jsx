@@ -235,7 +235,7 @@ describe("shell", () => {
     expect(screen.getByTestId("mode-modal")).toHaveTextContent(MODE_LINE);
     expect(screen.queryByTestId("banner")).toBeNull();
     expect(screen.getByTestId("mode")).toHaveTextContent(/^mock$/); // the Mock badge in the shell-bar brand
-    expect(document.querySelector("header.shell-bar .shell-brand [data-testid=mode]")).toHaveClass("shell-badge");
+    expect(document.querySelector("header.shell-bar .shell-brand [data-testid=mode]")).toHaveTextContent("mock");
     const ev = calls.find((c) => c.url === "/api/evaluate");
     expect(ev.opts.headers["x-workspace"]).toMatch(/^[a-z0-9-]{1,40}$/);
   });
@@ -252,27 +252,26 @@ describe("Mock | Live toggle (every page)", () => {
     for (const name of ["Nested-claim gate", "Users and groups from claims", "v1.261029 + v1.261030", "On-behalf-of", "AgentCore console", "AgentCore posture", "Diagram", "Talk track"]) {
       await userEvent.click(screen.getByRole("link", { name }));
       expect(screen.getByTestId("top-menu")).toBeVisible();
-      expect(screen.getByTestId("mode-select")).toHaveValue("mock");
+      expect(screen.getByTestId("mode-mock")).toHaveAttribute("aria-pressed", "true");
     }
     expect(screen.queryByTestId("live-refusal")).toBeNull();
     // Rule 19: Real is disabled with the server's reason; a click cannot post.
-    const realOption = screen.getByTestId("mode-select").querySelector('option[value="real"]');
-    expect(realOption).toBeDisabled();
+    const realOption = screen.getByTestId("mode-real");
+    expect(realOption).toHaveAttribute("aria-disabled", "true");
     expect(realOption.getAttribute("title")).toMatch(/Mock only/);
-    await userEvent.selectOptions(screen.getByTestId("mode-select"), "mock");
-    expect(screen.getByTestId("mode-select")).toHaveValue("mock");
+    await userEvent.click(screen.getByTestId("mode-mock"));
+    expect(screen.getByTestId("mode-mock")).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByTestId("mode")).toHaveTextContent(/^mock$/);
     expect(screen.getByTestId("mode-modal")).toHaveAttribute("data-mode", "mock");
-    // Rule 19: mock→mock posts /api/mode with exactly {source} and the server's answer reloads the info.
-    await userEvent.selectOptions(screen.getByTestId("mode-select"), "mock");
-    await waitFor(() => expect(calls.some((c) => c.url === "/api/mode" && c.opts.method === "POST" && c.opts.body === JSON.stringify({ source: "mock" }))).toBe(true));
+    // Canonical shared behavior: selecting the current mode is a no-op; Real is disabled and cannot post.
+    expect(calls.some((c) => c.url === "/api/mode")).toBe(false);
     expect(screen.queryByTestId("live-refusal")).toBeNull();
   });
   it("rule 19: a 409 from POST /api/mode shows the server's reason and the page stays mock", async () => {
     await ready();
     override.info = () => Promise.resolve({ ok: true, status: 200, json: async () => ({ mode: "mock", source: "mock", realAvailable: false, realReason: "Mock only: this app has no Live engine (it refuses GCLAB_MODE=live). Nothing here calls a gateway.", modes: { mock: true, live: false }, liveRefusal: "Mock only: this app has no Live engine.", simulated: true }) });
     // force a switchable-looking Real by re-rendering with a 409 server: Real stays disabled so it cannot be pressed
-    expect(screen.getByTestId("mode-select").querySelector('option[value="real"]')).toBeDisabled();
+    expect(screen.getByTestId("mode-real")).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByTestId("mode")).toHaveTextContent(/^mock$/);
     expect(screen.getByTestId("mode-modal")).toHaveAttribute("data-mode", "mock");
   });
@@ -467,7 +466,7 @@ describe("Real-or-mock modal (replaced the simulation banner)", () => {
     render(<App />);
     await screen.findByText("Allowed: act.sub matches");
     expect(screen.queryByTestId("mode-modal")).toBeNull();
-    await userEvent.selectOptions(screen.getByTestId("mode-select"), "mock");
+    await userEvent.click(screen.getByTestId("mode-mock"));
     expect(screen.queryByTestId("mode-modal")).toBeNull();
   });
 });
@@ -517,8 +516,10 @@ describe("accessibility structure and display safety", () => {
     expect(nav.querySelectorAll('a[aria-current="page"]')).toHaveLength(1);
     expect(within(nav).getByRole("link", { name: "Nested-claim gate" })).toHaveAttribute("aria-current", "page");
     await userEvent.click(within(nav).getByRole("link", { name: "Diagram" }));
-    expect(within(nav).getByRole("link", { name: "Diagram" })).toHaveAttribute("aria-current", "page");
-    expect(within(nav).getByRole("link", { name: "Nested-claim gate" })).not.toHaveAttribute("aria-current");
+    await waitFor(() => expect(within(bar).getByRole("link", { name: "Diagram" })).toHaveAttribute("aria-current", "page"));
+    const currentNav = within(bar).getByRole("navigation", { name: "Lab sections" });
+    expect(within(currentNav).getByRole("link", { name: "Diagram" })).toHaveAttribute("aria-current", "page");
+    expect(within(currentNav).getByRole("link", { name: "Nested-claim gate" })).not.toHaveAttribute("aria-current");
     expect(window.location.hash).toBe("#diagram");
     expect(within(bar).getByTestId("top-menu")).toHaveClass("shell-right");
     expect(within(bar).getByTestId("top-menu")).toContainElement(await screen.findByRole("link", { name: "Shelf" }));
@@ -601,8 +602,14 @@ describe("v1.261028 AgentCore tab", () => {
 // H2 2026 release tabs: on-behalf-of and the AgentCore console
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 const RELEASE_WORDS = /^Ping release claim, UNVERIFIED on our tenant/;
-const openTab = async (name) => { await userEvent.click(screen.getByRole("link", { name })); };
-const pickVertical = async (v) => { await userEvent.selectOptions(screen.getByLabelText(/Vertical/), v); };
+const openTab = async (name) => {
+  await userEvent.click(screen.getByTestId("menu-button"));
+  await userEvent.click(within(screen.getByTestId("menu-sheet")).getByRole("link", { name, exact: true }));
+};
+const pickVertical = async (v) => {
+  await userEvent.click(screen.getByTestId("menu-button"));
+  await userEvent.selectOptions(within(screen.getByTestId("menu-sheet")).getByLabelText("Vertical"), v);
+};
 const ALL_TABS = ["Nested-claim gate", "Users and groups from claims", "v1.261027 scope gates", "v1.261028 AgentCore", "v1.261029 + v1.261030", "On-behalf-of", "AgentCore console", "AgentCore posture", "Diagram", "Talk track"];
 
 describe("release tabs: banner, mode and presenter", () => {
@@ -616,7 +623,7 @@ describe("release tabs: banner, mode and presenter", () => {
       expect(screen.getByTestId("mode-modal")).toHaveAttribute("data-mode", "mock");
       expect(screen.queryByTestId("banner")).toBeNull();
       expect(screen.getByTestId("mode")).toHaveTextContent(/^mock$/); // the Mock badge in the shell-bar brand
-    expect(document.querySelector("header.shell-bar .shell-brand [data-testid=mode]")).toHaveClass("shell-badge");
+    expect(document.querySelector("header.shell-bar .shell-brand [data-testid=mode]")).toHaveTextContent("mock");
       expect(await screen.findByTestId(noLive)).toHaveTextContent("no Live engine");
     }
   });
@@ -639,7 +646,9 @@ describe("release tabs: banner, mode and presenter", () => {
     expect(screen.getByTestId("release-banner")).toBeVisible();
     expect(screen.getByText("Loading...")).toBeInTheDocument();
     override.obo = async () => ({ ok: false, status: 500, json: async () => ({}) });
-    await userEvent.click(screen.getByTestId("reset")); await pickVertical("health");
+    await userEvent.click(screen.getByTestId("menu-button"));
+    await userEvent.click(within(screen.getByTestId("menu-sheet")).getByRole("button", { name: "Reset", exact: true }));
+    await pickVertical("health");
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not load the on-behalf-of tab");
     expect(screen.getByTestId("release-banner")).toBeVisible();
   });
@@ -659,7 +668,7 @@ describe("render guard: changing the vertical on EVERY tab never blanks the page
       await openTab(name);
       for (const v of ["health", "retail"]) {
         await pickVertical(v);
-        expect(screen.getByRole("navigation", { name: "Lab sections" })).toBeInTheDocument();
+        expect(screen.queryByTestId("menu-sheet")).toBeNull();
         expect(screen.queryByTestId("tab-crash")).toBeNull();
         await waitFor(() => expect(screen.getByTestId("panel").textContent.length).toBeGreaterThan(20));
         expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Gateway Claims LAB");
@@ -756,7 +765,8 @@ describe("on-behalf-of tab", () => {
     await openObo();
     await userEvent.selectOptions(screen.getByLabelText("Backend (Resource)"), "reports");
     await waitFor(() => expect(screen.getByTestId("obo-verdict")).toHaveTextContent("DENY"));
-    await userEvent.click(screen.getByTestId("reset"));
+    await userEvent.click(screen.getByTestId("menu-button"));
+    await userEvent.click(within(screen.getByTestId("menu-sheet")).getByRole("button", { name: "Reset", exact: true }));
     await waitFor(() => expect(screen.getByTestId("obo-verdict")).toHaveTextContent("ALLOW"));
     expect(screen.getByLabelText("Backend (Resource)")).toHaveValue("orders");
   });
@@ -853,7 +863,8 @@ describe("AgentCore console tab", () => {
     await openGc();
     await userEvent.click(screen.getByRole("button", { name: "fail-closed" }));
     await waitFor(() => expect(screen.getByTestId("gc-green")).toHaveTextContent("1 of 3"));
-    await userEvent.click(screen.getByTestId("reset"));
+    await userEvent.click(screen.getByTestId("menu-button"));
+    await userEvent.click(within(screen.getByTestId("menu-sheet")).getByRole("button", { name: "Reset", exact: true }));
     await waitFor(() => expect(screen.getByTestId("gc-green")).toHaveTextContent("0 of 3"));
     await pickVertical("health");
     await waitFor(() => expect(calls.some((x) => /agentcore-console\?vertical=health/.test(x.url))).toBe(true));
@@ -876,9 +887,9 @@ describe("users and groups from claims tab", () => {
     expect(screen.getByTestId("cu-no-live")).toHaveTextContent("no Live engine");
     expect(screen.queryByTestId("mode-modal")).toBeNull(); // its "Got it" is already spent (readyClosed); the modal's own tests are in "Real-or-mock modal"
     expect(screen.getByTestId("mode")).toHaveTextContent(/^mock$/); // the Mock badge in the shell-bar brand
-    expect(document.querySelector("header.shell-bar .shell-brand [data-testid=mode]")).toHaveClass("shell-badge");
-    expect(screen.getByTestId("mode-select")).toHaveValue("mock");
-    expect(screen.getByTestId("mode-select").querySelector('option[value="real"]')).toBeDisabled();
+    expect(document.querySelector("header.shell-bar .shell-brand [data-testid=mode]")).toHaveTextContent("mock");
+    expect(screen.getByTestId("mode-mock")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("mode-real")).toHaveAttribute("aria-disabled", "true");
     await userEvent.keyboard("p");
     expect(await screen.findByTestId("presenter-say")).toHaveTextContent("Read the claims.");
     expect(screen.getByTestId("cu-banner")).toBeVisible(); expect(screen.queryByTestId("banner")).toBeNull();
@@ -926,7 +937,8 @@ describe("users and groups from claims tab", () => {
     await waitFor(() => expect(screen.getByTestId("cu-verdict")).toHaveTextContent("DENY"));
     const last = JSON.parse(calls.filter((c) => c.url === "/api/claims-users/evaluate").at(-1).opts.body);
     expect(last).toEqual({ scenario: "opaque-allowed", vertical: "airlines", endUserMode: "resolved" });
-    await userEvent.click(screen.getByTestId("reset"));
+    await userEvent.click(screen.getByTestId("menu-button"));
+    await userEvent.click(within(screen.getByTestId("menu-sheet")).getByRole("button", { name: "Reset", exact: true }));
     await waitFor(() => expect(screen.getByTestId("cu-verdict")).toHaveTextContent("ALLOW"));
     expect(screen.getByLabelText("End-user setting for this run")).toHaveValue("");
   });
