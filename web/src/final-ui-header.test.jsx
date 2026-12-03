@@ -101,6 +101,35 @@ test("all ten destinations participate in compact navigation and close it on sel
   expect(screen.getByTestId("menu-button")).toHaveFocus();
 });
 
+test("modified Shelf activation stays native and sheet children retain their React keys", async () => {
+  const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    const user = userEvent.setup();
+    const { getJson } = await import("./api.js");
+    getJson.mockImplementation(async (url) => url === "/api/info"
+      ? { source: "mock", mode: "mock", realAvailable: false, realReason: "Mock only.", version: "0.1.0" }
+      : url === "/api/shelf" ? { shelfUrl: "https://shelf.example" }
+      : { intro: "Mock teaching", verticals: ["airlines", "retail", "health", "finance"], talkTrack: [] });
+    render(<App />);
+    await screen.findByText("Claim gate");
+    await user.click(screen.getByTestId("mode-modal-ok"));
+    await user.click(screen.getByTestId("menu-button"));
+    const shelf = within(screen.getByTestId("menu-sheet")).getByRole("link", { name: "Shelf", exact: true });
+    expect(shelf).toHaveAttribute("target", "_blank");
+    await waitFor(() => expect(screen.getByTestId("menu-sheet")).toContainElement(shelf));
+    const openedSheet = screen.getByTestId("menu-sheet");
+    const modifiedClick = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, ctrlKey: true });
+    expect(shelf.dispatchEvent(modifiedClick)).toBe(true);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(screen.getByTestId("menu-sheet")).toBe(openedSheet);
+    expect(screen.getByTestId("menu-button")).toHaveAttribute("aria-expanded", "true");
+    const keyWarnings = errors.mock.calls.filter(args => args.some(value => typeof value === "string" && value.includes('unique "key" prop')));
+    expect(keyWarnings).toEqual([]);
+  } finally {
+    errors.mockRestore();
+  }
+});
+
 test("keeps the desktop View popover open for its own controls", async () => {
   const user = userEvent.setup();
   render(<App />);

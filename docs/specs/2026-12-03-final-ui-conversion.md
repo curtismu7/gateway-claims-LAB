@@ -11,6 +11,7 @@ Bring Gateway Claims' mock gateway-version teaching app to the approved final UI
 3. Preserve Mock-only behavior: no Real engine, credentials, tenant or gateway calls. The shared first-use disclosure and fixed Mock control continue to say Live is refused; API refusal semantics remain unchanged.
 4. Adopt the canonical TopMenu/View, compact sheet, palette, dialogs and diagram-kit bytes. Apply the root text-size token app-locally. Scope the Present hotkey so release notes/dialogs cannot accidentally toggle it behind modal content. **Responsive-layout repair:** this ten-destination app uses its compact destination/tool sheet at every viewport, with Mode always visible; an inline row cannot fit all ten destinations and tools with Large text without horizontal overflow.
 5. Generate only through existing commands, keep generated content stable, and publish a draft PR with `docs/FINAL-UI-CONVERSION.md`, independently reviewed exact head and fresh CI. No merge without separate authorization and owner visual acceptance.
+6. Independent-review repair: modified/middle external-link activation stays fully native without sheet dismissal or focus movement; mapped wrapper children preserve React keys; conversion provenance names the actual published/reviewed head and CI rather than the earlier implementation.
 
 ## Unhappy paths
 - Claim/type/depth/size errors and credential-looking text retain their masked refusal responses; nested object traps and candidate-policy shadow behavior remain distinguishable from permits.
