@@ -21,11 +21,10 @@ import ModeModal from "./mode-modal/ModeModal.jsx";
 import { CLAIMS_USERS_BANNER, NO_LIVE, RELEASE_BANNER } from "./releaseText";
 
 const THEME_KEY = "gwcl.theme";
-const THEMES = [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]];
-function initialTheme() {
-  try { const t = localStorage.getItem(THEME_KEY); if (t === "light" || t === "dark") return t; } catch { /* storage blocked */ }
-  return "auto";
-}
+const stored = (key, fallback, allowed) => {
+  try { const value = localStorage.getItem(key) ?? fallback; return allowed.includes(value) ? value : fallback; } catch { return fallback; }
+};
+const initialTheme = () => stored(THEME_KEY, "auto", ["auto", "light", "dark"]);
 
 export const TABS = [
   { id: "gate", label: "Nested-claim gate" },
@@ -59,6 +58,7 @@ export default function App() {
   const [scopeStory, setScopeStory] = useState(null);
   const [agStory, setAgStory] = useState(null);
   const [info, setInfo] = useState(undefined); // undefined = loading, null = failed
+  const [shelfUrl, setShelfUrl] = useState(null);
   const [error, setError] = useState(null);
   const [tab, setTab] = useState(hashParts().tab);
   const [requested, setRequested] = useState(hashParts().scenario);
@@ -66,6 +66,7 @@ export default function App() {
   const [presenter, setPresenter] = useState(false);
   const [talkOpen, setTalkOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [navigationKey, setNavigationKey] = useState(0);
   const [resetSignal, setResetSignal] = useState(0);
   const [resetMsg, setResetMsg] = useState("");
   const [liveMsg, setLiveMsg] = useState(false); // Live was pressed: this app has no Live engine, and says so
@@ -94,6 +95,7 @@ export default function App() {
   useEffect(() => { applyFontSize(fontStep); try { localStorage.setItem("gwcl.font", fontStep); } catch {} }, [fontStep]);
 
   useEffect(() => { getJson("/api/info").then(setInfo, () => setInfo(null)); }, []);
+  useEffect(() => { getJson("/api/shelf").then((j) => setShelfUrl(j?.shelfUrl || null), () => setShelfUrl(null)); }, []);
   useEffect(() => { getJson(`/api/scenarios?vertical=${encodeURIComponent(vertical)}`).then((j) => { setStory(j); setError(null); }, (e) => setError(e.message)); }, [vertical]);
   useEffect(() => { getJson(`/api/scope-gate?vertical=${encodeURIComponent(vertical)}`).then(setScopeStory, () => setScopeStory(null)); }, [vertical]);
   useEffect(() => { getJson("/api/agentcore").then(setAgStory, () => setAgStory(null)); }, []);
@@ -107,7 +109,7 @@ export default function App() {
 
   useEffect(() => {
     const on = (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return; // Cmd/Ctrl/Alt + P is the browser's (print), not ours
+      if (document.querySelector('[role="dialog"][aria-modal="true"], .rn-backdrop, .fd-backdrop') || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.target && (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable)) return;
       if (e.key === "p" || e.key === "P") setPresenter((v) => !v);
       else if (e.key === "Escape") setPresenter(false);
@@ -124,6 +126,7 @@ export default function App() {
   const reset = useCallback(async () => {
     const ok = await resetWorkspace().catch(() => false);
     setResetSignal((n) => n + 1);
+    setNavigationKey((n) => n + 1);
     setResetMsg(ok ? "Reset: your workspace's evaluations are cleared, the modelled gateway is back as it was, and the diagram boxes are back in place." : "Reset failed on the server; the view was reset.");
   }, []);
 
@@ -132,16 +135,11 @@ export default function App() {
       <header className="shell-bar">
         <span className="shell-brand">
           <span className="shell-logo" aria-hidden="true">GC</span>
-          <h1>Gateway Claims LAB</h1>
-          <span className="shell-badge" data-testid="mode" title="Mock only: this lab has no Live engine">{info ? info.mode : "mock"}</span>
+          <span className="shell-brand__text"><h1>Gateway Claims LAB</h1></span>
+          <span hidden data-testid="mode">{info ? info.mode : "mock"}</span>
         </span>
-        <nav className="shell-nav" aria-label="Lab sections">
-          {TABS.map((t) => (
-            <a key={t.id} href={`#${t.id}`} aria-current={tab === t.id ? "page" : undefined}
-              onClick={(e) => { e.preventDefault(); select(t.id); }}>{t.label}</a>
-          ))}
-        </nav>
         <TopMenu
+          key={navigationKey}
           postman={{ repo: "curtismu7/gateway-claims-LAB", slug: "gateway-claims-lab" }}
           mode={{ value: source === "real" ? "real" : "mock", onChange: (v) => switchMode(v === "real" ? "live" : "mock"), realAvailable, realHint: realReason }}
           vertical={{ value: vertical, onChange: setVertical, options: story ? story.verticals : ["airlines"] }}
@@ -152,9 +150,17 @@ export default function App() {
           help={{ onClick: () => setHelpOpen(true), title: "What this lab is, and what is simulated" }}
           version={info?.version || null}
           onReset={reset}
+          shelfUrl={shelfUrl || undefined}
+          extra={<VerifyMark id="gateway-claims-lab" />}
         >
-          <ShelfLink />
-          <VerifyMark id="gateway-claims-lab" />
+          <nav className="shell-bar__nav sheet__nav" aria-label="Lab sections">{TABS.map((t) => <a key={t.id} href={`#${t.id}`} aria-current={tab === t.id ? "page" : undefined} onClick={(event) => {
+            if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            select(t.id);
+            setNavigationKey((n) => n + 1);
+          }}>{t.label}</a>)}</nav>
+          <label className="top-menu__ctl app-vertical-sheet">Vertical <select aria-label="Vertical" data-testid="app-vertical-sheet" value={vertical} onChange={(e) => setVertical(e.target.value)}>{(story ? story.verticals : ["airlines"]).map((v) => <option key={v} value={v}>{v}</option>)}</select></label>
+          <button type="button" className="tbtn app-postman-sheet" data-testid="app-postman-sheet" onClick={() => document.querySelector('[data-testid="postman-download"]')?.click()}>Postman</button>
         </TopMenu>
       </header>
       <main className="page">
