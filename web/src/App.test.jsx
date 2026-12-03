@@ -602,8 +602,14 @@ describe("v1.261028 AgentCore tab", () => {
 // H2 2026 release tabs: on-behalf-of and the AgentCore console
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 const RELEASE_WORDS = /^Ping release claim, UNVERIFIED on our tenant/;
-const openTab = async (name) => { await userEvent.click(screen.getByRole("link", { name })); };
-const pickVertical = async (v) => { await userEvent.selectOptions(screen.getByTestId("vertical-select"), v); };
+const openTab = async (name) => {
+  await userEvent.click(screen.getByTestId("menu-button"));
+  await userEvent.click(within(screen.getByTestId("menu-sheet")).getByRole("link", { name, exact: true }));
+};
+const pickVertical = async (v) => {
+  await userEvent.click(screen.getByTestId("menu-button"));
+  await userEvent.selectOptions(within(screen.getByTestId("menu-sheet")).getByLabelText("Vertical"), v);
+};
 const ALL_TABS = ["Nested-claim gate", "Users and groups from claims", "v1.261027 scope gates", "v1.261028 AgentCore", "v1.261029 + v1.261030", "On-behalf-of", "AgentCore console", "AgentCore posture", "Diagram", "Talk track"];
 
 describe("release tabs: banner, mode and presenter", () => {
@@ -640,7 +646,9 @@ describe("release tabs: banner, mode and presenter", () => {
     expect(screen.getByTestId("release-banner")).toBeVisible();
     expect(screen.getByText("Loading...")).toBeInTheDocument();
     override.obo = async () => ({ ok: false, status: 500, json: async () => ({}) });
-    await userEvent.click(screen.getByTestId("reset")); await pickVertical("health");
+    await userEvent.click(screen.getByTestId("menu-button"));
+    await userEvent.click(within(screen.getByTestId("menu-sheet")).getByRole("button", { name: "Reset", exact: true }));
+    await pickVertical("health");
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not load the on-behalf-of tab");
     expect(screen.getByTestId("release-banner")).toBeVisible();
   });
@@ -660,7 +668,7 @@ describe("render guard: changing the vertical on EVERY tab never blanks the page
       await openTab(name);
       for (const v of ["health", "retail"]) {
         await pickVertical(v);
-        expect(screen.getByRole("navigation", { name: "Lab sections" })).toBeInTheDocument();
+        expect(screen.queryByTestId("menu-sheet")).toBeNull();
         expect(screen.queryByTestId("tab-crash")).toBeNull();
         await waitFor(() => expect(screen.getByTestId("panel").textContent.length).toBeGreaterThan(20));
         expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Gateway Claims LAB");
@@ -757,7 +765,8 @@ describe("on-behalf-of tab", () => {
     await openObo();
     await userEvent.selectOptions(screen.getByLabelText("Backend (Resource)"), "reports");
     await waitFor(() => expect(screen.getByTestId("obo-verdict")).toHaveTextContent("DENY"));
-    await userEvent.click(screen.getByTestId("reset"));
+    await userEvent.click(screen.getByTestId("menu-button"));
+    await userEvent.click(within(screen.getByTestId("menu-sheet")).getByRole("button", { name: "Reset", exact: true }));
     await waitFor(() => expect(screen.getByTestId("obo-verdict")).toHaveTextContent("ALLOW"));
     expect(screen.getByLabelText("Backend (Resource)")).toHaveValue("orders");
   });
@@ -854,7 +863,8 @@ describe("AgentCore console tab", () => {
     await openGc();
     await userEvent.click(screen.getByRole("button", { name: "fail-closed" }));
     await waitFor(() => expect(screen.getByTestId("gc-green")).toHaveTextContent("1 of 3"));
-    await userEvent.click(screen.getByTestId("reset"));
+    await userEvent.click(screen.getByTestId("menu-button"));
+    await userEvent.click(within(screen.getByTestId("menu-sheet")).getByRole("button", { name: "Reset", exact: true }));
     await waitFor(() => expect(screen.getByTestId("gc-green")).toHaveTextContent("0 of 3"));
     await pickVertical("health");
     await waitFor(() => expect(calls.some((x) => /agentcore-console\?vertical=health/.test(x.url))).toBe(true));
@@ -927,7 +937,8 @@ describe("users and groups from claims tab", () => {
     await waitFor(() => expect(screen.getByTestId("cu-verdict")).toHaveTextContent("DENY"));
     const last = JSON.parse(calls.filter((c) => c.url === "/api/claims-users/evaluate").at(-1).opts.body);
     expect(last).toEqual({ scenario: "opaque-allowed", vertical: "airlines", endUserMode: "resolved" });
-    await userEvent.click(screen.getByTestId("reset"));
+    await userEvent.click(screen.getByTestId("menu-button"));
+    await userEvent.click(within(screen.getByTestId("menu-sheet")).getByRole("button", { name: "Reset", exact: true }));
     await waitFor(() => expect(screen.getByTestId("cu-verdict")).toHaveTextContent("ALLOW"));
     expect(screen.getByLabelText("End-user setting for this run")).toHaveValue("");
   });

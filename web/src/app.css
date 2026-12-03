@@ -14,7 +14,8 @@
 .shell-bar .top-menu > .top-menu__row > .hide-sm,
 .shell-bar .top-menu > .top-menu__row > .app-vertical-sheet,
 .shell-bar .top-menu > .top-menu__row > .app-postman-sheet,
-.sheet .top-menu__extra { display: none; }
+.shell-bar .top-menu > .top-menu__row > .verify { display: none; }
+.shell-bar .top-menu > .sheet > .verify { display: flex; min-height: 44px; align-items: center; }
 .shell-bar .shell-brand { flex: 1 1 0; min-width: 0; }
 .shell-bar h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .shell-bar .tbtn.shell__menu { display: inline-flex; }

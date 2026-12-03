@@ -9,7 +9,8 @@ import LatestReleases from "./components/LatestReleases";
 import ErrorBoundary from "./components/ErrorBoundary";
 import Posture from "./components/Posture";
 import DiagramTab from "./components/DiagramTab";
-import TopMenu, { applyFontSize } from "./top-menu/TopMenu";
+import { applyFontSize } from "./top-menu/TopMenu";
+import CompactTopMenu from "./components/CompactTopMenu";
 import TalkTrackDialog from "./talk-track/TalkTrackDialog.jsx";
 import HelpDialog from "./help-dialog/HelpDialog.jsx";
 import { HELP_SECTIONS } from "./helpContent";
@@ -138,8 +139,9 @@ export default function App() {
           <span className="shell-brand__text"><h1>Gateway Claims LAB</h1></span>
           <span hidden data-testid="mode">{info ? info.mode : "mock"}</span>
         </span>
-        <TopMenu
-          key={navigationKey}
+        <CompactTopMenu
+          navigationKey={navigationKey}
+          verify={<VerifyMark id="gateway-claims-lab" />}
           postman={{ repo: "curtismu7/gateway-claims-LAB", slug: "gateway-claims-lab" }}
           mode={{ value: source === "real" ? "real" : "mock", onChange: (v) => switchMode(v === "real" ? "live" : "mock"), realAvailable, realHint: realReason }}
           vertical={{ value: vertical, onChange: setVertical, options: story ? story.verticals : ["airlines"] }}
@@ -151,7 +153,6 @@ export default function App() {
           version={info?.version || null}
           onReset={reset}
           shelfUrl={shelfUrl || undefined}
-          extra={<VerifyMark id="gateway-claims-lab" />}
         >
           <nav className="shell-bar__nav sheet__nav" aria-label="Lab sections">{TABS.map((t) => <a key={t.id} href={`#${t.id}`} aria-current={tab === t.id ? "page" : undefined} onClick={(event) => {
             if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
@@ -161,7 +162,7 @@ export default function App() {
           }}>{t.label}</a>)}</nav>
           <label className="top-menu__ctl app-vertical-sheet">Vertical <select aria-label="Vertical" data-testid="app-vertical-sheet" value={vertical} onChange={(e) => setVertical(e.target.value)}>{(story ? story.verticals : ["airlines"]).map((v) => <option key={v} value={v}>{v}</option>)}</select></label>
           <button type="button" className="tbtn app-postman-sheet" data-testid="app-postman-sheet" onClick={() => document.querySelector('[data-testid="postman-download"]')?.click()}>Postman</button>
-        </TopMenu>
+        </CompactTopMenu>
       </header>
       <main className="page">
         {liveMsg && <p className="muted" id="live-refusal" role="status" data-testid="live-refusal">Live is refused. {(info && info.liveRefusal) || NO_LIVE} The page stays in mock mode.</p>}

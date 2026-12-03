@@ -24,7 +24,7 @@ vi.mock("./components/Posture", () => ({ default: () => <div>Posture</div> }));
 vi.mock("./components/DiagramTab", () => ({ default: () => <div>Diagram</div> }));
 vi.mock("./components/TalkTrack", () => ({ default: () => <div>Talk track</div> }));
 vi.mock("./components/ShelfLink", () => ({ default: () => <a href="https://shelf.example">Shelf</a> }));
-vi.mock("./components/VerifyMark", () => ({ default: () => null }));
+vi.mock("./components/VerifyMark", () => ({ default: () => <span data-testid="verify-mark">Verified</span> }));
 
 beforeEach(() => { window.location.hash = ""; sessionStorage.clear(); });
 
@@ -32,7 +32,7 @@ test("all ten destinations participate in compact navigation and close it on sel
   const user = userEvent.setup();
   render(<App />);
   await screen.findByText("Claim gate");
-  const navigation = () => document.querySelector('nav[aria-label="Lab sections"]');
+  const navigation = () => document.querySelector('[data-testid="menu-sheet"] nav[aria-label="Lab sections"]') || document.querySelector('nav[aria-label="Lab sections"]');
   expect(navigation()).toHaveClass("sheet__nav");
   expect(within(navigation()).getAllByRole("link")).toHaveLength(10);
   await user.click(screen.getByTestId("menu-button"));
@@ -41,24 +41,77 @@ test("all ten destinations participate in compact navigation and close it on sel
   expect(within(sheet).getByTestId("app-vertical-sheet")).toHaveValue("airlines");
   await user.selectOptions(within(sheet).getByTestId("app-vertical-sheet"), "retail");
   expect(within(sheet).getByTestId("app-vertical-sheet")).toHaveValue("retail");
-  expect(within(sheet).getByTestId("app-postman-sheet")).toBeInTheDocument();
-  expect(within(sheet).getAllByRole("button", { name: "Reset", exact: true })).toHaveLength(1);
-  await user.click(within(sheet).getByRole("button", { name: "Reset", exact: true }));
+  expect(screen.queryByTestId("menu-sheet")).toBeNull();
+  await user.click(screen.getByTestId("menu-button"));
+  expect(within(screen.getByTestId("menu-sheet")).getByTestId("app-postman-sheet")).toBeInTheDocument();
+  expect(within(screen.getByTestId("menu-sheet")).getAllByRole("button", { name: "Reset", exact: true })).toHaveLength(1);
+  await user.click(within(screen.getByTestId("menu-sheet")).getByRole("button", { name: "Reset", exact: true }));
   const { resetWorkspace } = await import("./api.js");
   await waitFor(() => expect(resetWorkspace).toHaveBeenCalled());
   expect(screen.queryByTestId("menu-sheet")).toBeNull();
+  expect(screen.getByTestId("panel")).toHaveTextContent("Claim gate");
   await user.click(screen.getByTestId("menu-button"));
-  await user.click(within(navigation()).getByRole("link", { name: "Diagram" }));
+  await user.click(within(screen.getByTestId("menu-sheet")).getByRole("link", { name: "Diagram" }));
   expect(screen.getByTestId("panel")).toHaveTextContent("Diagram");
-  expect(screen.queryByTestId("menu-sheet")).toBeNull();
+  await user.click(screen.getByTestId("menu-button"));
+  await user.click(within(screen.getByTestId("menu-sheet")).getByRole("button", { name: "Reset", exact: true }));
+  await waitFor(() => expect(resetWorkspace).toHaveBeenCalledTimes(2));
+  expect(screen.getByTestId("panel")).toHaveTextContent("Diagram");
+  expect(window.location.hash).toBe("#diagram");
+  await user.click(screen.getByTestId("menu-button"));
+  expect(within(screen.getByTestId("menu-sheet")).getByTestId("verify-mark")).toBeInTheDocument();
+  expect(screen.getByTestId("menu-sheet").querySelectorAll('[data-testid="verify-mark"]')).toHaveLength(1);
+  await user.click(within(navigation()).getByRole("link", { name: "Diagram" }));
+
+  expect(screen.getByTestId("panel")).toHaveTextContent("Diagram");
+
+  await waitFor(() => expect(screen.queryByTestId("menu-sheet")).toBeNull());
   expect(screen.getByTestId("menu-button")).toHaveAttribute("aria-expanded", "false");
+
+  expect(screen.getByTestId("menu-button")).toHaveFocus();
   await user.click(screen.getByTestId("menu-button"));
   await user.click(within(screen.getByTestId("menu-sheet")).getByRole("link", { name: "Diagram", exact: true }));
-  expect(screen.queryByTestId("menu-sheet")).toBeNull();
+  // Reopening immediately must not inherit the first sheet's pending dismissal.
+  await user.click(screen.getByTestId("menu-button"));
+  const reopened = screen.getByTestId("menu-sheet");
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(screen.getByTestId("menu-sheet")).toBe(reopened);
+  expect(screen.getByTestId("menu-button")).toHaveAttribute("aria-expanded", "true");
+  await user.click(within(reopened).getByRole("link", { name: "Diagram", exact: true }));
+  await waitFor(() => expect(screen.queryByTestId("menu-sheet")).toBeNull());
   await user.click(screen.getByTestId("menu-button"));
   expect(within(screen.getByTestId("menu-sheet")).getByRole("link", { name: "Talk track", exact: true }).dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, ctrlKey: true }))).toBe(true);
   expect(screen.getByTestId("panel")).toHaveTextContent("Diagram");
   expect(screen.getByTestId("menu-sheet")).toBeInTheDocument();
+  await user.click(within(screen.getByTestId("menu-sheet")).getByRole("button", { name: "Help", exact: true }));
+  expect(screen.queryByTestId("menu-sheet")).toBeNull();
+  expect(screen.getByRole("dialog", { name: "Help" })).toBeInTheDocument();
+  await user.click(screen.getAllByRole("button", { name: "Close", exact: true }).at(-1));
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Help" })).toBeNull());
+  expect(screen.getByTestId("menu-button")).toHaveFocus();
+  expect(screen.queryByTestId("menu-sheet")).toBeNull();
+  await user.click(screen.getByTestId("mode-modal-ok"));
+  await user.click(screen.getByTestId("menu-button"));
+  expect(screen.getByTestId("menu-sheet")).toContainElement(document.activeElement);
+  await user.click(within(screen.getByTestId("menu-sheet")).getByRole("button", { name: "Help", exact: true }));
+  expect(screen.queryByTestId("menu-sheet")).toBeNull();
+  expect(screen.getByRole("dialog", { name: "Help" })).toBeInTheDocument();
+  await user.click(screen.getAllByRole("button", { name: "Close", exact: true }).at(-1));
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Help" })).toBeNull());
+  expect(screen.getByTestId("menu-button")).toHaveFocus();
+});
+
+test("keeps the desktop View popover open for its own controls", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await screen.findByText("Claim gate");
+  await user.click(screen.getByTestId("mode-modal-ok"));
+  await user.click(screen.getByTestId("view-menu"));
+  await user.click(screen.getByTestId("view-font-L"));
+  expect(screen.getByTestId("view-pop")).toBeVisible();
+  expect(document.documentElement.style.getPropertyValue("--fs")).toBe("18px");
+  await user.click(screen.getByTestId("view-theme-dark"));
+  expect(document.documentElement.dataset.theme).toBe("dark");
 });
 
 test("canonical text-size tokens and compact desktop destinations remain connected", () => {
